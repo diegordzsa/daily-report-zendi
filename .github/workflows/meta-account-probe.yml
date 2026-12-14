@@ -27,6 +27,6 @@ jobs:
         run: |
           curl -s -G "https://graph.facebook.com/v21.0/me/adaccounts" \
             --data-urlencode "access_token=${META_ACCESS_TOKEN}" \
-            --data-urlencode "fields=name,account_id,currency,timezone_name,account_status,business{id,name}" \
+            --data-urlencode "fields=name,account_id,currency,timezone_name,account_status" \
             --data-urlencode "limit=200" \
-            | jq 'if .data then [.data[] | {name, account_id, currency, timezone_name, account_status, business: .business.name}] else . end'
+            | jq 'if .data then [.data[] | {name, account_id, currency, timezone_name, account_status}] else . end'
