@@ -54,8 +54,9 @@ META_AD_ACCOUNTS: '[{"id":"${{ secrets.META_AD_ACCOUNT_ID }}","label":"MX 1"},{"
 ```
 
 El reporte suma el gasto y muestra una linea por cuenta. El usuario del sistema
-del token debe tener asignada cada cuenta. Todas deben estar en la misma moneda;
-si no, el reporte no se publica. La guarda de frescura espera a la cuenta que
+del token debe tener asignada cada cuenta. Cada cuenta debe estar en EUR o USD:
+las de USD se pasan a EUR con el tipo de cambio del dia (`src/currency.js`) y
+cualquier otra moneda bloquea el reporte. La guarda de frescura espera a la cuenta que
 cierra el dia mas tarde.
 
 ### `SHOPIFY_STORE_DOMAIN`

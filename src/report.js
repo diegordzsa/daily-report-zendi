@@ -1,6 +1,7 @@
 import { fetchShopifyOrders, fetchShopifyFunnel, fetchShopifyNewCustomers, getYesterday } from './shopify.js';
 import { fetchMetaAds, fetchAdAccountInfo } from './meta.js';
 import { hoursSinceDayClose } from './freshness.js';
+import { convertMetaRowsToEur } from './currency.js';
 import { generateDiagnosis } from './claude.js';
 import { sendToSlack, formatReport } from './slack.js';
 import {
@@ -63,28 +64,30 @@ async function assertMetaDataIsSettled(reportDate, accountInfos) {
   process.exit(1);
 }
 
-// Sumar gasto de cuentas en monedas distintas da un total inventado. Si una
+// El reporte esta en EUR. Las cuentas en USD se pasan a EUR con el tipo de
+// cambio del dia (convertMetaRowsToEur); cualquier otra moneda aborta, porque
+// no tenemos su tasa y sumarla tal cual daria un total inventado. Si una
 // cuenta no se pudo leer solo avisamos: la moneda de una cuenta de Meta no se
 // puede cambiar, asi que una vez verificada no hay riesgo real.
-async function assertSameCurrency(reportDate, accountInfos) {
-  if (META_AD_ACCOUNTS.length < 2) return;
+const CONVERTIBLE_CURRENCIES = ['EUR', 'USD'];
 
+async function assertConvertibleCurrencies(reportDate, accountInfos) {
   const known = META_AD_ACCOUNTS
     .map((account, i) => ({ account, currency: accountInfos[i]?.currency }))
     .filter(a => a.currency);
   if (known.length < META_AD_ACCOUNTS.length) {
-    console.warn('[Currency] No se pudo leer la moneda de todas las cuentas — se asume la misma');
+    console.warn('[Currency] No se pudo leer la moneda de todas las cuentas — se asume EUR');
   }
-
-  const currencies = new Set(known.map(a => a.currency));
   console.log(`[Currency] ${known.map(a => `${a.account.label}: ${a.currency}`).join(', ')}`);
-  if (currencies.size <= 1) return;
 
-  const detail = known.map(a => `${a.account.label} = ${a.currency}`).join(', ');
-  console.error(`Cuentas de Meta en monedas distintas: ${detail}`);
+  const unsupported = known.filter(a => !CONVERTIBLE_CURRENCIES.includes(a.currency));
+  if (unsupported.length === 0) return;
+
+  const detail = unsupported.map(a => `${a.account.label} = ${a.currency}`).join(', ');
+  console.error(`Cuentas de Meta en moneda no convertible: ${detail}`);
   await sendToSlack(SLACK_WEBHOOK_URL,
     `:warning: *${STORE_NAME} — Reporte Diario NO publicado*\n${reportDate}\n\n` +
-    `Las cuentas de Meta estan en monedas distintas (${detail}).\n` +
+    `Hay cuentas de Meta en una moneda que el reporte no sabe convertir a EUR (${detail}).\n` +
     `No se publica el reporte porque sumar el gasto daria un total incorrecto.`
   );
   process.exit(1);
@@ -95,7 +98,7 @@ async function run() {
   const accountInfos = await Promise.all(
     META_AD_ACCOUNTS.map(a => fetchAdAccountInfo(META_ACCESS_TOKEN, a.id))
   );
-  await assertSameCurrency(yesterday, accountInfos);
+  await assertConvertibleCurrencies(yesterday, accountInfos);
   const { hours: hoursSettled } = await assertMetaDataIsSettled(yesterday, accountInfos);
   let metaData, shopifyData, shopifyFunnel, shopifyCustomers;
 
@@ -131,7 +134,8 @@ async function run() {
 
   const { mxn: eurToMxn, usd: eurToUsd } = await fetchExchangeRates();
   console.log(`[FX] EUR→MXN rate: ${eurToMxn}, EUR→USD rate: ${eurToUsd}`);
-  const metrics = calculateMetrics(metaData, shopifyData, eurToMxn, shopifyCustomers);
+  const metaDataEur = convertMetaRowsToEur(metaData, META_AD_ACCOUNTS, accountInfos, eurToUsd);
+  const metrics = calculateMetrics(metaDataEur, shopifyData, eurToMxn, shopifyCustomers);
   metrics.shopifyFunnel = shopifyFunnel;
   const adSpendUSD = metrics.adSpend * eurToUsd;
 
