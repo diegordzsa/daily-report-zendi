@@ -1,0 +1,29 @@
+name: Meta Account Probe
+
+# Temporal y de SOLO LECTURA. Confirma que el META_ACCESS_TOKEN alcanza las
+# cuentas indicadas e imprime solo moneda, timezone y estado (sin nombres ni
+# cifras: el repo es publico). NO envia nada a Slack y NO afecta al reporte.
+# Borrar este workflow cuando las cuentas esten conectadas.
+
+on:
+  workflow_dispatch:
+    inputs:
+      account_ids:
+        description: 'IDs numericos separados por espacios (sin act_)'
+        required: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+      ACCOUNT_IDS: ${{ github.event.inputs.account_ids }}
+    steps:
+      - name: Acceso, moneda y timezone
+        run: |
+          for id in $ACCOUNT_IDS; do
+            curl -s -G "https://graph.facebook.com/v21.0/act_${id}" \
+              --data-urlencode "access_token=${META_ACCESS_TOKEN}" \
+              --data-urlencode "fields=currency,timezone_name,account_status" \
+              | jq -c --arg id "$id" 'if .error then {id: $id, error_code: .error.code} else {id: $id, currency, timezone_name, account_status} end'
+          done
