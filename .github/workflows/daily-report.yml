@@ -50,8 +50,9 @@ jobs:
           # dia); otra moneda bloquea el reporte. MA 2365 esta en USD.
           # Zendi MX 1 (secreto META_AD_ACCOUNT_ID), Zendi MX 2 (1823395738216717) y
           # NIVELIA 02 (1755899128726154) se quitaron el 2026-12-14: estan
-          # desactivadas en Meta. Para reactivarlas, volver a agregarlas aqui.
-          META_AD_ACCOUNTS: '[{"id":"26900315452936937","label":"SNUZY MX 01"},{"id":"1582015467311288","label":"MA 2167"},{"id":"1488443413465252","label":"MA 2365"}]'
+          # desactivadas en Meta. SNUZY MX 01 (26900315452936937) se quito el
+          # 2026-12-23 porque ya no se usa. Para reactivarlas, volver a agregarlas aqui.
+          META_AD_ACCOUNTS: '[{"id":"1582015467311288","label":"MA 2167"},{"id":"1488443413465252","label":"MA 2365"}]'
           # Todas las cuentas cierran el dia a las 00:00 America/Mexico_City = 06:00 UTC =
           # 08:00 Madrid. Con varias cuentas manda la que cierra mas tarde (la
           # timezone real se lee de la API; esta es solo el fallback). Por debajo de
